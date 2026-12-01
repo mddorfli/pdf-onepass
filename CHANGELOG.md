@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-12-01)
 
 - `QrCodeContent`: a QR code of a text (such as a link), drawn as vector graphics at a given size. Encoded by
   Project Nayuki's [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) (MIT
