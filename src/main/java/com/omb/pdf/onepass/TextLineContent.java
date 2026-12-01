@@ -32,6 +32,7 @@ public class TextLineContent extends LineContent {
     private final int fontSize;
     private final Alignment alignment;
     private final boolean wrap;
+    private Float maxWidth;
 
     public TextLineContent(final String text, final PdfFont font, final int fontSize, final Alignment alignment) {
         this(text, font, fontSize, alignment, null, true, false, true);
@@ -73,5 +74,21 @@ public class TextLineContent extends LineContent {
 
     public boolean isWrap() {
         return wrap;
+    }
+
+    /** the widest a line may be; null = as wide as the page and the alignment allow */
+    public Float getMaxWidth() {
+        return maxWidth;
+    }
+
+    /**
+     * Wraps the text to at most {@code maxWidth} points (e.g. centred text that must keep clear of something beside
+     * it); null = as wide as the page and the alignment allow.
+     *
+     * @return this text
+     */
+    public TextLineContent setMaxWidth(Float maxWidth) {
+        this.maxWidth = maxWidth;
+        return this;
     }
 }

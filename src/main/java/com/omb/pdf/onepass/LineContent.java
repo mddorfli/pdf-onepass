@@ -26,6 +26,7 @@ public abstract class LineContent {
     protected final float height;
     protected final boolean bottomPadded;
     protected final boolean doNotScroll;
+    protected float overhang;
     protected Float x, y;
 
     protected LineContent(boolean doNotScroll, float height, boolean bottomPadded) {
@@ -44,6 +45,26 @@ public abstract class LineContent {
 
     public boolean isDoNotScroll() {
         return doNotScroll;
+    }
+
+    /** how far the element reaches into the lines below it */
+    public float getOverhang() {
+        return overhang;
+    }
+
+    /**
+     * Lets the element reach {@code overhang} points into the lines below it: it is drawn at its full height, but the
+     * next line starts that much higher (e.g. under a logo whose descenders may overlap the text below). The page
+     * break still makes room for the full height.
+     *
+     * @return this element
+     */
+    public LineContent setOverhang(float overhang) {
+        if (overhang < 0 || overhang > height) {
+            throw new IllegalArgumentException("overhang must be between 0 and the height " + height + ": " + overhang);
+        }
+        this.overhang = overhang;
+        return this;
     }
 
     public Float getX() {

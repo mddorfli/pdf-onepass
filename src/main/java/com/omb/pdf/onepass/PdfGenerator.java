@@ -109,7 +109,11 @@ public class PdfGenerator implements AutoCloseable {
                     if (line instanceof TextLineContent textContent) {
                         y = expandTextLines(textContent, content);
                     } else {
-                        y = addContentToPage(line, line.isDoNotScroll() ? y : y - line.getHeight() - (line.isBottomPadded() ? linePadding : 0f), content, true);
+                        float next = y - (line.getHeight() - line.getOverhang()) - (line.isBottomPadded() ? linePadding : 0f);
+                        // the page break makes room for the full height, overhang included
+                        float lowest = Math.min(next, y - line.getHeight());
+                        y = line.isDoNotScroll() ? addContentToPage(line, y, y, content, true)
+                                : addContentToPage(line, next, lowest, content, true);
                     }
                 }
             }
@@ -119,7 +123,8 @@ public class PdfGenerator implements AutoCloseable {
     private float expandTextLines(TextLineContent content, DocumentContent documentContent) throws IOException {
         float y = content.getY();
         if (content.getText() == null || content.getText().isEmpty()) {
-            y = addContentToPage(content, y - (content.isDoNotScroll() ? 0 : content.getHeight()), documentContent, true);
+            float next = y - (content.isDoNotScroll() ? 0 : content.getHeight());
+            y = addContentToPage(content, next, next, documentContent, true);
         } else {
             // any line break (\n, \r\n, \r, ...) starts a new paragraph
             String[] paragraphsTexts = content.getText().split("\\R");
@@ -138,7 +143,8 @@ public class PdfGenerator implements AutoCloseable {
                     TextLineContent tlc = new TextLineContent(lineTexts[j], content.getFont(), content.getFontSize(), content.getAlignment(), content.getXOffset(), false, content.isDoNotScroll(), content.isBottomPadded());
                     tlc.setX(Optional.ofNullable(content.getX()).orElse(calculateX(tlc, tlc.getText())));
                     tlc.setY(y);
-                    y = addContentToPage(tlc, y - (tlc.isDoNotScroll() ? 0 : tlc.getHeight()), documentContent, (i | j) == 0);
+                    float next = y - (tlc.isDoNotScroll() ? 0 : tlc.getHeight());
+                    y = addContentToPage(tlc, next, next, documentContent, (i | j) == 0);
                 }
             }
         }
@@ -148,21 +154,28 @@ public class PdfGenerator implements AutoCloseable {
     public float calculateLineWidth(TextLineContent content) {
         float xOffset = Optional.ofNullable(content.getXOffset())
                 .orElse(getDefaultXOffset(content.getAlignment()));
-        return switch (content.getAlignment()) {
+        float width = switch (content.getAlignment()) {
             case LEFT -> pageSize.getWidth() - margin - xOffset;
             case RIGHT -> xOffset - margin;
             case CENTER -> Math.min(xOffset - margin, pageSize.getWidth() - margin - xOffset) * 2f;
         };
+        return content.getMaxWidth() == null ? width : Math.min(width, content.getMaxWidth());
     }
 
     private float calculateX(TextLineContent content, String text) throws IOException {
-        float xOffset = Optional.ofNullable(content.getXOffset())
-                .orElse(getDefaultXOffset(content.getAlignment()));
+        return alignedX(content.getAlignment(), content.getXOffset(), getWidth(content.getFont(), text, content.getFontSize()));
+    }
 
-        return switch (content.getAlignment()) {
-            case LEFT -> xOffset;
-            case RIGHT -> xOffset - getWidth(content.getFont(), text, content.getFontSize());
-            case CENTER -> xOffset - getWidth(content.getFont(), text, content.getFontSize()) / 2;
+    /**
+     * @param xOffset anchor of the alignment; null = the default anchor (page margin or centre)
+     * @return the left edge of an element {@code width} wide
+     */
+    private float alignedX(TextLineContent.Alignment alignment, Float xOffset, float width) {
+        float anchor = Optional.ofNullable(xOffset).orElse(getDefaultXOffset(alignment));
+        return switch (alignment) {
+            case LEFT -> anchor;
+            case RIGHT -> anchor - width;
+            case CENTER -> anchor - width / 2;
         };
     }
 
@@ -174,9 +187,13 @@ public class PdfGenerator implements AutoCloseable {
         };
     }
 
-    private float addContentToPage(LineContent content, float newY, DocumentContent documentContent, boolean replace) {
+    /**
+     * @param newY   where the next line starts
+     * @param lowest the lowest point the content reaches: below the footer margin, it goes to a new page
+     */
+    private float addContentToPage(LineContent content, float newY, float lowest, DocumentContent documentContent, boolean replace) {
         PageContent currentPage = documentContent.getPages().get(pageIdx);
-        if (newY < footerMargin) {
+        if (lowest < footerMargin) {
             // start a new page
             PageContent nextPage = new PageContent();
             documentContent.getPages().add(nextPage);
@@ -189,7 +206,7 @@ public class PdfGenerator implements AutoCloseable {
             newY = pageSize.getHeight() - margin;
             content.setY(newY);
             if (!content.isDoNotScroll()) {
-                newY -= content.getHeight();
+                newY -= content.getHeight() - content.getOverhang();
             }
             lineIdx = 0;
 
@@ -255,14 +272,38 @@ public class PdfGenerator implements AutoCloseable {
                                 scale = image.getMaxWidth() / pdfImage.getWidth();
                                 imgHeight = pdfImage.getHeight() * scale;
                             }
-                            float x = getDefaultXOffset(TextLineContent.Alignment.CENTER) - (imgWidth / 2f);
+                            float x = alignedX(image.getAlignment(), image.getXOffset(), imgWidth);
                             LOG.debug("drawImage {} at ({}, {}) size {} x {}", image.getName(), x, image.getY() - imgHeight, imgWidth, imgHeight);
                             cs.drawImage(pdfImage, x, image.getY() - imgHeight, imgWidth, imgHeight);
+                            if (image.getBorderColour() != null) {
+                                cs.saveGraphicsState();
+                                cs.setStrokingColor(image.getBorderColour());
+                                cs.setLineWidth(image.getBorderWidth());
+                                cs.addRect(x, image.getY() - imgHeight, imgWidth, imgHeight);
+                                cs.stroke();
+                                cs.restoreGraphicsState();
+                            }
 
                             if (LOG.isTraceEnabled()) {
                                 cs.addRect(x, line.getY() - imgHeight, imgWidth, imgHeight);
                                 cs.stroke();
                             }
+
+                        } else if (line instanceof QrCodeContent qrCode) {
+                            drawQrCode(cs, qrCode);
+
+                        } else if (line instanceof DottedLineContent dots) {
+                            // round dots: zero-length dashes with round caps, two diameters apart
+                            float y = dots.getY() - dots.getHeight() / 4;
+                            cs.saveGraphicsState();
+                            cs.setStrokingColor(dots.getColour());
+                            cs.setLineWidth(dots.getLineWidth());
+                            cs.setLineCapStyle(1);
+                            cs.setLineDashPattern(new float[]{0, dots.getLineWidth() * 2}, 0);
+                            cs.moveTo(margin + dots.getLineWidth() / 2, y);
+                            cs.lineTo(pageSize.getWidth() - margin, y);
+                            cs.stroke();
+                            cs.restoreGraphicsState();
 
                         } else if (line instanceof FillRectangleContent rect) {
                             cs.setNonStrokingColor(rect.getColour());
@@ -287,6 +328,32 @@ public class PdfGenerator implements AutoCloseable {
 
         document.save(outStream);
         LOG.debug("PDF created");
+    }
+
+    /** The dark modules as one filled path, a rectangle per run of dark modules in a row. */
+    private void drawQrCode(PDPageContentStream cs, QrCodeContent qrCode) throws IOException {
+        float size = qrCode.getSize();
+        float left = alignedX(qrCode.getAlignment(), qrCode.getXOffset(), size);
+        float top = qrCode.getY();
+        int modules = qrCode.getModules();
+        float module = size / modules;
+        LOG.debug("drawQrCode \"{}\" at ({}, {}) size {}, {} modules", qrCode.getText(), left, top - size, size, modules);
+        cs.setNonStrokingColor(Color.BLACK);
+        for (int row = 0; row < modules; row++) {
+            int col = 0;
+            while (col < modules) {
+                if (!qrCode.isDark(col, row)) {
+                    col++;
+                    continue;
+                }
+                int start = col;
+                while (col < modules && qrCode.isDark(col, row)) {
+                    col++;
+                }
+                cs.addRect(left + start * module, top - (row + 1) * module, (col - start) * module, module);
+            }
+        }
+        cs.fill();
     }
 
     private void addPageFooter(PDPageContentStream contentStream) throws IOException {

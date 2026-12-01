@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+- `QrCodeContent`: a QR code of a text (such as a link), drawn as vector graphics at a given size. Encoded by
+  Project Nayuki's [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) (MIT
+  License, a 40 KB jar without dependencies), a new dependency.
+- `ImageContent` can be placed like text: left, centre or right aligned at an x offset. Without one it is still
+  centred on the page. `setBorder(colour, width)` frames it.
+- `DottedLineContent`: a dotted rule across the page, e.g. between the rows of a striped table.
+- Any line can overhang the lines below it (`setOverhang`): it is drawn at its full height, but the next line
+  starts higher, e.g. under the descenders of a logo. Page breaks still make room for the full height.
+- `TextLineContent.setMaxWidth`: wraps text narrower than the page and alignment allow, e.g. centred text that must
+  keep clear of something beside it.
+
 ## 1.0.0 (unreleased)
 
 First public version, extracted from the PDF code of reciperocity.com.

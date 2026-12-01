@@ -1,7 +1,7 @@
 # pdf-onepass
 
 A small layout library for [Apache PDFBox](https://pdfbox.apache.org/)™ 3, for documents that are built from top to
-bottom in a single pass: you give it lines (text, images, filled bars, vertical space), it wraps the text to the
+bottom in a single pass: you give it lines (text, images, QR codes, filled bars, vertical space), it wraps the text to the
 page width, breaks pages, places a footer on every page and writes the PDF. The jar is under 30 KB and bundles no
 fonts: you use the standard PDF fonts, or pass your own TrueType fonts.
 
@@ -9,7 +9,8 @@ It has no tables, no flowing columns and no HTML/CSS. If you need those, look at
 [ph-pdf-layout](https://github.com/phax/ph-pdf-layout) (fluid layout, tables) or
 [easytable](https://github.com/vandeseer/easytable) (tables).
 
-Java 21 or later. Dependencies: Apache PDFBox 3.0, Apache Commons Text (word wrapping), SLF4J API.
+Java 21 or later. Dependencies: Apache PDFBox 3.0, Apache Commons Text (word wrapping), Nayuki QR Code generator
+library (QR codes), SLF4J API.
 
 ## Use
 
@@ -19,7 +20,7 @@ It is not on Maven Central. Build it with `mvn install` and depend on it:
 <dependency>
   <groupId>io.github.mddorfli</groupId>
   <artifactId>pdf-onepass</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
 </dependency>
 ```
 
@@ -47,16 +48,19 @@ try (PdfGenerator generator = new PdfGenerator(List.of(doc), FontSet.SERIF,
 | --- | --- |
 | `PdfGenerator` | Lays out the contents and writes the PDF |
 | `DocumentContent`, `PageContent` | A part of the document (starts on a new page) and its lines |
-| `TextLineContent` | Text in a font, wrapped to the page width (unless `wrap` is false); a line break starts a new paragraph; left, centre or right aligned, optionally anchored at an x offset |
-| `ImageContent` | An image (any format PDFBox reads), scaled to a height and an optional maximum width |
+| `TextLineContent` | Text in a font, wrapped to the page width or a maximum width (unless `wrap` is false); a line break starts a new paragraph; left, centre or right aligned, optionally anchored at an x offset |
+| `ImageContent` | An image (any format PDFBox reads), scaled to a height and an optional maximum width; centred, or aligned at an x offset like text; optionally framed |
+| `QrCodeContent` | A QR code of a text (such as a link), as a square of a given size in vector graphics; leave a light border of four modules around it for scanners |
 | `FillRectangleContent` | A filled bar across the page (rules, headers) |
+| `DottedLineContent` | A dotted rule across the page, e.g. between the rows of a striped table |
 | `VerticalSpaceLineContent` | Space |
 | `PdfFooter` | The footer on every page: prefix, coloured brand (in italic), right-hand text |
 | `PdfFont`, `FontSet` | A font, and a family of four (normal, bold, italic, bold italic) |
 
 A line created with `doNotScroll` does not move down to a new line, so the element after it is drawn on the same
 line (for example an amount at an x offset, followed by its description); `bottomPadded` adds the line padding
-below a line.
+below a line. `setOverhang` lets an element reach into the lines below it (for example the descenders of a logo):
+the next line starts that much higher.
 
 ## Fonts
 
