@@ -20,7 +20,7 @@ It is not on Maven Central. Build it with `mvn install` and depend on it:
 <dependency>
   <groupId>io.github.mddorfli</groupId>
   <artifactId>pdf-onepass</artifactId>
-  <version>1.1.0</version>
+  <version>1.2.0</version>
 </dependency>
 ```
 
@@ -49,10 +49,12 @@ try (PdfGenerator generator = new PdfGenerator(List.of(doc), FontSet.SERIF,
 | `PdfGenerator` | Lays out the contents and writes the PDF |
 | `DocumentContent`, `PageContent` | A part of the document (starts on a new page) and its lines |
 | `TextLineContent` | Text in a font, wrapped to the page width or a maximum width (unless `wrap` is false); a line break starts a new paragraph; left, centre or right aligned, optionally anchored at an x offset |
+| `RichTextContent` | Left-aligned text in mixed styles (bold, italic, underline, strikethrough, links) in the fonts of a `FontSet`: paragraphs of `TextRun`s and list items with a label in a hanging indent (`RichParagraph`), wrapped by measured word widths; or on one line (`wrap` false) |
 | `ImageContent` | An image (any format PDFBox reads), scaled to a height and an optional maximum width; centred, or aligned at an x offset like text; optionally framed |
 | `QrCodeContent` | A QR code of a text (such as a link), as a square of a given size in vector graphics; leave a light border of four modules around it for scanners |
 | `FillRectangleContent` | A filled bar across the page (rules, headers) |
 | `DottedLineContent` | A dotted rule across the page, e.g. between the rows of a striped table |
+| `RuleContent` | A solid horizontal rule from the margin (or an x offset) to the right margin |
 | `VerticalSpaceLineContent` | Space |
 | `PdfFooter` | The footer on every page: prefix, coloured brand (in italic), right-hand text |
 | `PdfFont`, `FontSet` | A font, and a family of four (normal, bold, italic, bold italic) |

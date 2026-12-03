@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 (unreleased)
+
+- `RichTextContent`: text in mixed styles within a paragraph. `TextRun`s are bold, italic, underlined, struck
+  through (`TextStyle`, any combination) or linked (a link annotation over the text); `RichParagraph`s are plain
+  paragraphs, empty lines or list items whose label (such as "•" or "3.") stands right-aligned in a hanging indent.
+  Wrapped by the measured width of each word (a word stays together when its letters change style; a word wider
+  than the line is broken), or printed on one line without `wrap`, e.g. in a table cell.
+- `RuleContent`: a solid horizontal rule.
+- `TextLineContent` is unchanged.
+
 ## 1.1.0 (2026-12-01)
 
 - `QrCodeContent`: a QR code of a text (such as a link), drawn as vector graphics at a given size. Encoded by
