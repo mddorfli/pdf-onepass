@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 (unreleased)
+## 1.2.0 (2026-12-04)
 
 - `RichTextContent`: text in mixed styles within a paragraph. `TextRun`s are bold, italic, underlined, struck
   through (`TextStyle`, any combination) or linked (a link annotation over the text); `RichParagraph`s are plain
